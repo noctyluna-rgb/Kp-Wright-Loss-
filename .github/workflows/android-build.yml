@@ -1,0 +1,61 @@
+name: KP Weight Loss Android Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Find and Extract Source ZIP
+        shell: bash
+        run: |
+          ZIP_FILE=$(find . -maxdepth 2 -type f -name "*.zip" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Source ZIP not found!"
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/unpacked"
+
+          PROJECT_DIR=$(dirname "$(find "$RUNNER_TEMP/unpacked" -name settings.gradle.kts -print -quit)")
+
+          if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
+            echo "Android project not found in ZIP!"
+            exit 1
+          fi
+
+          cp -a "$PROJECT_DIR"/. "$GITHUB_WORKSPACE"/
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KP-Weight-Loss-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
